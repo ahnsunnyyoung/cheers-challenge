@@ -4,7 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Beer, Share2, Trophy, Clock, Lock, Edit, Trash2, MoreVertical } from "lucide-react";
+import { ArrowLeft, Beer, Share2, Trophy, Clock, Lock, Edit, Trash2, MoreVertical, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -61,6 +61,8 @@ export default function ProjectDashboard() {
   const [loading, setLoading] = useState(true);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [removeParticipantDialogOpen, setRemoveParticipantDialogOpen] = useState(false);
+  const [participantToRemove, setParticipantToRemove] = useState<Participant | null>(null);
   const [editedName, setEditedName] = useState("");
   const [updating, setUpdating] = useState(false);
   const navigate = useNavigate();
@@ -213,6 +215,36 @@ export default function ProjectDashboard() {
     }
   };
 
+  const handleRemoveParticipant = (participant: Participant) => {
+    setParticipantToRemove(participant);
+    setRemoveParticipantDialogOpen(true);
+  };
+
+  const handleRemoveParticipantConfirm = async () => {
+    if (!participantToRemove) return;
+
+    setUpdating(true);
+    try {
+      const { error } = await supabase
+        .from("participants")
+        .delete()
+        .eq("project_id", projectId)
+        .eq("user_id", participantToRemove.user_id);
+
+      if (error) throw error;
+
+      toast.success("Participant removed!");
+      await loadParticipants();
+    } catch (error: any) {
+      toast.error(error.message || "Failed to remove participant");
+      console.error(error);
+    } finally {
+      setUpdating(false);
+      setRemoveParticipantDialogOpen(false);
+      setParticipantToRemove(null);
+    }
+  };
+
   const isOwner = project?.creator_id === user?.id;
 
   if (loading) {
@@ -296,14 +328,14 @@ export default function ProjectDashboard() {
           <div className="flex items-center justify-between gap-3 pt-4 border-t">
             <div className="flex flex-wrap gap-2">
               {participants.map((p) => (
-                <div 
-                  key={p.user_id} 
+                <div
+                  key={p.user_id}
                   className="relative group"
                   title={`${p.profiles.display_name} - ${p.progress}/12`}
                 >
                   {p.profiles.avatar_url ? (
-                    <img 
-                      src={p.profiles.avatar_url} 
+                    <img
+                      src={p.profiles.avatar_url}
                       alt={p.profiles.display_name}
                       className="w-10 h-10 rounded-full object-cover border-2 border-primary/20"
                     />
@@ -315,6 +347,18 @@ export default function ProjectDashboard() {
                   <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-background border-2 border-card flex items-center justify-center text-xs font-bold text-primary">
                     {p.progress}
                   </div>
+                  {isOwner && p.user_id !== user?.id && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveParticipant(p);
+                      }}
+                      className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-destructive text-destructive-foreground opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                      title="Remove participant"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -413,6 +457,28 @@ export default function ProjectDashboard() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {updating ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Remove Participant Confirmation Dialog */}
+      <AlertDialog open={removeParticipantDialogOpen} onOpenChange={setRemoveParticipantDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove Participant?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to remove <strong>{participantToRemove?.profiles.display_name}</strong> from this challenge? Their progress and submissions will be deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={updating}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleRemoveParticipantConfirm}
+              disabled={updating}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {updating ? "Removing..." : "Remove"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
