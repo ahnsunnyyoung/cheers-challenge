@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Beer } from "lucide-react";
@@ -8,16 +8,28 @@ import { toast } from "sonner";
 export default function Login() {
   const { user, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   useEffect(() => {
     if (user) {
-      navigate("/");
+      // Check localStorage first for OAuth redirect
+      const storedRedirect = localStorage.getItem('auth_redirect');
+      if (storedRedirect) {
+        localStorage.removeItem('auth_redirect');
+        navigate(storedRedirect);
+        return;
+      }
+      
+      // Otherwise check URL params
+      const redirect = searchParams.get("redirect");
+      navigate(redirect || "/");
     }
-  }, [user, navigate]);
+  }, [user, navigate, searchParams]);
 
   const handleGoogleSignIn = async () => {
     try {
-      await signInWithGoogle();
+      const redirect = searchParams.get("redirect");
+      await signInWithGoogle(redirect || undefined);
     } catch (error: any) {
       toast.error(error.message || "Failed to sign in");
     }

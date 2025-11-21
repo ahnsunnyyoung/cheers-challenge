@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { ArrowLeft, Beer } from "lucide-react";
 import { toast } from "sonner";
-import { PROJECT_DURATION_HOURS } from "@/lib/constants";
+import { PROJECT_DURATION_HOURS, getRandomPrompts } from "@/lib/constants";
 
 export default function CreateProject() {
   const { user } = useAuth();
@@ -25,6 +25,9 @@ export default function CreateProject() {
       const expiresAt = new Date();
       expiresAt.setHours(expiresAt.getHours() + PROJECT_DURATION_HOURS);
 
+      // Generate random prompts for this project
+      const randomPrompts = getRandomPrompts(12);
+
       const { data: project, error: projectError } = await supabase
         .from("projects")
         .insert({
@@ -32,6 +35,7 @@ export default function CreateProject() {
           creator_id: user.id,
           expires_at: expiresAt.toISOString(),
           status: "active",
+          prompts: randomPrompts,
         })
         .select()
         .single();

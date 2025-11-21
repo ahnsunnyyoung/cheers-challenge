@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,9 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Upload, Beer } from "lucide-react";
+import { ArrowLeft, Upload, Beer, Camera } from "lucide-react";
 import { toast } from "sonner";
-import { PINT_PROMPTS } from "@/lib/constants";
 
 interface PintSlot {
   id: string;
@@ -27,17 +26,47 @@ export default function SlotPage() {
   const [slots, setSlots] = useState<PintSlot[]>([]);
   const [mySlot, setMySlot] = useState<PintSlot | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [prompt, setPrompt] = useState<string>("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
   const slotNum = parseInt(slotNumber || "1");
-  const prompt = PINT_PROMPTS[slotNum - 1];
 
   useEffect(() => {
+    loadProject();
     loadSlots();
   }, [projectId, slotNumber, user]);
+
+  const loadProject = async () => {
+    const { data, error } = await supabase
+      .from("projects")
+      .select("prompts")
+      .eq("id", projectId)
+      .single();
+
+    if (error) {
+      console.error(error);
+      setPrompt("Mystery prompt");
+    } else {
+      const prompts = (data as any).prompts as string[];
+      setPrompt(prompts?.[slotNum - 1] || "Mystery prompt");
+    }
+  };
+
+  // 자동으로 사진 선택 창 열기 (제출하지 않은 경우)
+  useEffect(() => {
+    if (!mySlot && !loading && fileInputRef.current) {
+      // 약간의 딜레이 후 자동으로 파일 선택 열기
+      const timer = setTimeout(() => {
+        fileInputRef.current?.click();
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [mySlot, loading]);
 
   const loadSlots = async () => {
     const { data, error } = await supabase
@@ -66,8 +95,20 @@ export default function SlotPage() {
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setPhoto(e.target.files[0]);
+      const file = e.target.files[0];
+      setPhoto(file);
+
+      // 미리보기 생성
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPhotoPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
     }
+  };
+
+  const handlePhotoClick = () => {
+    fileInputRef.current?.click();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -114,10 +155,10 @@ export default function SlotPage() {
 
       if (progressError) throw progressError;
 
-      toast.success(`Pint #${slotNum} completed!`);
+      toast.success(`🍺 Pint #${slotNum} completed!`);
       navigate(`/project/${projectId}`);
     } catch (error: any) {
-      toast.error(error.message || "Failed to submit");
+      toast.error(error.message || "Failed to submit. Please try again.");
       console.error(error);
     } finally {
       setUploading(false);
@@ -136,86 +177,147 @@ export default function SlotPage() {
           Back to Challenge
         </Button>
 
-        <div className="text-center mb-8">
+        <div className="text-center mb-6 md:mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-primary mb-4">
             <Beer className="w-8 h-8 text-primary-foreground" />
           </div>
-          <h1 className="text-3xl font-bold text-foreground mb-2">Pint #{slotNum}</h1>
-          <p className="text-xl text-muted-foreground">{prompt}</p>
+          <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-3">Pint #{slotNum}</h1>
         </div>
 
         {!mySlot ? (
-          <Card className="p-8 bg-card mb-8">
+          <Card className="p-6 md:p-8 bg-card mb-8">
             <form onSubmit={handleSubmit} className="space-y-6">
+              {/* 사진 선택 영역 */}
               <div>
-                <label className="block text-sm font-medium text-card-foreground mb-2">
-                  Upload Photo
-                </label>
                 <Input
+                  ref={fileInputRef}
                   type="file"
                   accept="image/*"
+                  capture="environment"
                   onChange={handlePhotoChange}
+                  className="hidden"
                   required
                 />
+
+                {!photoPreview ? (
+                  <div
+                    onClick={handlePhotoClick}
+                    className="w-full aspect-square max-h-[400px] border-4 border-dashed border-primary/50 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-primary transition-colors bg-muted/20"
+                  >
+                    <Camera className="w-20 h-20 text-primary mb-4" />
+                    <p className="text-xl font-semibold text-foreground mb-2">Take Photo</p>
+                    <p className="text-sm text-muted-foreground">Tap to open camera</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="relative">
+                      <img
+                        src={photoPreview}
+                        alt="Preview"
+                        className="w-full aspect-square max-h-[400px] object-cover rounded-lg"
+                      />
+                      <Button
+                        type="button"
+                        onClick={handlePhotoClick}
+                        variant="secondary"
+                        className="absolute bottom-4 right-4"
+                        size="sm"
+                      >
+                        <Camera className="w-4 h-4 mr-2" />
+                        Retake
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-card-foreground mb-2">
-                  Your Answer
-                </label>
-                <Textarea
-                  value={answer}
-                  onChange={(e) => setAnswer(e.target.value)}
-                  placeholder="Share your thoughts..."
-                  rows={4}
-                  required
-                />
-              </div>
+              {/* 답변 입력 (사진 선택 후에만 표시) */}
+              {photoPreview && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-card-foreground mb-2">
+                      Your Answer
+                    </label>
+                    <Textarea
+                      value={answer}
+                      onChange={(e) => setAnswer(e.target.value)}
+                      placeholder={prompt}
+                      rows={4}
+                      required
+                      className="text-base"
+                      autoFocus
+                    />
+                  </div>
 
-              <Button
-                type="submit"
-                disabled={uploading || !photo || !answer.trim()}
-                className="w-full h-12 text-lg font-semibold bg-gradient-primary hover:opacity-90"
-              >
-                {uploading ? "Uploading..." : "Submit"}
-              </Button>
+                  <Button
+                    type="submit"
+                    disabled={uploading || !photo || !answer.trim()}
+                    className="w-full h-14 text-lg font-semibold bg-gradient-primary hover:opacity-90"
+                  >
+                    {uploading ? "Uploading..." : `Complete Pint #${slotNum}`}
+                  </Button>
+                </>
+              )}
             </form>
           </Card>
         ) : (
-          <Card className="p-8 bg-card mb-8">
-            <h2 className="text-xl font-semibold text-card-foreground mb-4">Your Submission</h2>
+          <Card className="p-6 md:p-8 bg-card mb-8">
             <img
               src={mySlot.photo_url}
               alt="Your photo"
-              className="w-full h-64 object-cover rounded-lg mb-4"
+              className="w-full aspect-square max-h-[400px] object-cover rounded-lg mb-4"
             />
-            <p className="text-muted-foreground">{mySlot.answer}</p>
+
+            <div className="flex items-center gap-2 mb-4">
+              <Beer className="w-5 h-5 text-primary" />
+              <p className="text-base md:text-lg font-medium text-muted-foreground italic">"{prompt}"</p>
+            </div>
+            <div className="bg-muted/50 rounded-lg p-4">
+              <p className="text-sm text-muted-foreground mb-1">Your Answer:</p>
+              <p className="text-foreground text-base">{mySlot.answer}</p>
+            </div>
           </Card>
         )}
 
-        <h2 className="text-2xl font-bold text-foreground mb-4">Other Submissions</h2>
-        <div className="grid md:grid-cols-2 gap-6">
-          {slots
-            .filter((s) => s.user_id !== user?.id)
-            .map((slot) => (
-              <Card key={slot.id} className="p-6 bg-card">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold">
-                    {slot.profiles.display_name?.[0] || "?"}
-                  </div>
-                  <p className="font-semibold text-card-foreground">
-                    {slot.profiles.display_name}
-                  </p>
-                </div>
-                <img
-                  src={slot.photo_url}
-                  alt="Submission"
-                  className="w-full h-48 object-cover rounded-lg mb-3"
-                />
-                <p className="text-sm text-muted-foreground">{slot.answer}</p>
+        {mySlot && (
+          <>
+            <h2 className="text-2xl font-bold text-foreground mb-4">Other Submissions</h2>
+            {slots.filter((s) => s.user_id !== user?.id).length === 0 ? (
+              <Card className="p-12 text-center bg-card">
+                <Beer className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-50" />
+                <p className="text-lg text-muted-foreground">No other submissions yet</p>
+                <p className="text-sm text-muted-foreground mt-2">
+                  When your friends complete this pint, their submissions will appear here!
+                </p>
               </Card>
-            ))}
-        </div>
+            ) : (
+              <div className="grid md:grid-cols-2 gap-4 md:gap-6">
+                {slots
+                  .filter((s) => s.user_id !== user?.id)
+                  .map((slot) => (
+                    <Card key={slot.id} className="p-4 md:p-6 bg-card">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-lg">
+                          {slot.profiles.display_name?.[0]?.toUpperCase() || "?"}
+                        </div>
+                        <p className="font-semibold text-card-foreground">
+                          {slot.profiles.display_name}
+                        </p>
+                      </div>
+                      <img
+                        src={slot.photo_url}
+                        alt="Submission"
+                        className="w-full aspect-square object-cover rounded-lg mb-3"
+                      />
+                      <div className="bg-muted/30 rounded-lg p-3">
+                        <p className="text-sm text-foreground">{slot.answer}</p>
+                      </div>
+                    </Card>
+                  ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

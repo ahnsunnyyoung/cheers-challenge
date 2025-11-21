@@ -23,6 +23,18 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
+  // Handle OAuth redirect
+  useEffect(() => {
+    if (user) {
+      const storedRedirect = localStorage.getItem('auth_redirect');
+      if (storedRedirect) {
+        localStorage.removeItem('auth_redirect');
+        navigate(storedRedirect);
+        return;
+      }
+    }
+  }, [user, navigate]);
+
   useEffect(() => {
     loadProjects();
   }, [user]);
@@ -92,7 +104,7 @@ export default function Home() {
 
         <div>
           <h2 className="text-2xl font-bold text-foreground mb-4">Your Challenges</h2>
-          
+
           {loading ? (
             <div className="text-center py-12">
               <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"></div>
@@ -128,11 +140,10 @@ export default function Home() {
                       </div>
                     </div>
                     <div
-                      className={`px-3 py-1 rounded-full text-sm font-medium ${
-                        project.status === "active"
+                      className={`px-3 py-1 rounded-full text-sm font-medium ${project.status === "active"
                           ? "bg-primary/20 text-primary"
                           : "bg-muted text-muted-foreground"
-                      }`}
+                        }`}
                     >
                       {project.status}
                     </div>

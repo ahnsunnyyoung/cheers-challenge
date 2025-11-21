@@ -104,7 +104,7 @@ export default function InvitePage() {
             Join <span className="font-semibold text-foreground">{project.name}</span> challenge
           </p>
           <Button
-            onClick={() => navigate("/login")}
+            onClick={() => navigate(`/login?redirect=/invite/${projectId}`)}
             className="w-full h-12 text-lg font-semibold bg-gradient-primary"
           >
             Sign In to Join

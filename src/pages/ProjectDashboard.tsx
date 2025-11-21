@@ -4,17 +4,43 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Beer, Share2, Trophy, Clock, Lock } from "lucide-react";
+import { ArrowLeft, Beer, Share2, Trophy, Clock, Lock, Edit, Trash2, MoreVertical } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
-import { PINT_PROMPTS } from "@/lib/constants";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
 
 interface Project {
   id: string;
   name: string;
+  creator_id: string;
   created_at: string;
   expires_at: string;
   status: string;
+  prompts: string[];
 }
 
 interface Participant {
@@ -33,6 +59,10 @@ export default function ProjectDashboard() {
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [myProgress, setMyProgress] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [editedName, setEditedName] = useState("");
+  const [updating, setUpdating] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -51,7 +81,10 @@ export default function ProjectDashboard() {
       toast.error("Failed to load project");
       console.error(error);
     } else {
-      setProject(data);
+      setProject({
+        ...data,
+        prompts: (data as any).prompts || []
+      });
     }
     setLoading(false);
   };
@@ -80,11 +113,42 @@ export default function ProjectDashboard() {
 
   const handleShare = async () => {
     const inviteUrl = `${window.location.origin}/invite/${projectId}`;
+
     try {
-      await navigator.clipboard.writeText(inviteUrl);
-      toast.success("Invite link copied!");
-    } catch {
-      toast.error("Failed to copy link");
+      // Try modern clipboard API first
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(inviteUrl);
+        toast.success("Invite link copied!");
+        return;
+      }
+
+      // Fallback method for older browsers or when clipboard API fails
+      const textArea = document.createElement("textarea");
+      textArea.value = inviteUrl;
+      textArea.style.position = "fixed";
+      textArea.style.left = "-999999px";
+      textArea.style.top = "-999999px";
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+
+      try {
+        const successful = document.execCommand('copy');
+        if (successful) {
+          toast.success("Invite link copied!");
+        } else {
+          throw new Error("Copy command failed");
+        }
+      } finally {
+        document.body.removeChild(textArea);
+      }
+    } catch (error) {
+      console.error("Copy failed:", error);
+      // Show the URL in a prompt as last resort
+      toast.error("Copy failed. Here's the link:");
+      setTimeout(() => {
+        prompt("Copy this invitation link:", inviteUrl);
+      }, 100);
     }
   };
 
@@ -95,6 +159,61 @@ export default function ProjectDashboard() {
       toast.error("Complete previous pints first!");
     }
   };
+
+  const handleEditClick = () => {
+    if (project) {
+      setEditedName(project.name);
+      setEditDialogOpen(true);
+    }
+  };
+
+  const handleEditSave = async () => {
+    if (!editedName.trim() || !project) return;
+
+    setUpdating(true);
+    try {
+      const { error } = await supabase
+        .from("projects")
+        .update({ name: editedName.trim() })
+        .eq("id", projectId)
+        .eq("creator_id", user?.id);
+
+      if (error) throw error;
+
+      setProject({ ...project, name: editedName.trim() });
+      setEditDialogOpen(false);
+      toast.success("Project name updated!");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to update project");
+      console.error(error);
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const handleDeleteConfirm = async () => {
+    setUpdating(true);
+    try {
+      const { error } = await supabase
+        .from("projects")
+        .delete()
+        .eq("id", projectId)
+        .eq("creator_id", user?.id);
+
+      if (error) throw error;
+
+      toast.success("Project deleted!");
+      navigate("/");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to delete project");
+      console.error(error);
+    } finally {
+      setUpdating(false);
+      setDeleteDialogOpen(false);
+    }
+  };
+
+  const isOwner = project?.creator_id === user?.id;
 
   if (loading) {
     return (
@@ -136,45 +255,74 @@ export default function ProjectDashboard() {
           )}
         </div>
 
-        <div className="grid md:grid-cols-[1fr_300px] gap-6 mb-6">
-          <Card className="p-6 bg-card">
-            <h1 className="text-2xl font-bold text-card-foreground mb-2">{project.name}</h1>
-            <div className="flex items-center gap-4 text-sm text-muted-foreground">
-              <div className="flex items-center gap-1">
-                <Clock className="w-4 h-4" />
-                {timeRemaining}
-              </div>
-              <div className="flex items-center gap-1">
-                <Beer className="w-4 h-4" />
-                {myProgress} / 12 pints
-              </div>
-            </div>
-          </Card>
+        <Card className="p-6 bg-card mb-6">
+          <div className="flex items-center justify-between mb-2">
+            <h1 className="text-2xl font-bold text-card-foreground">{project.name}</h1>
+            {isOwner && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon">
+                    <MoreVertical className="w-5 h-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={handleEditClick}>
+                    <Edit className="w-4 h-4 mr-2" />
+                    Edit Name
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setDeleteDialogOpen(true)}
+                    className="text-destructive"
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Delete Project
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
 
-          <Card className="p-6 bg-card">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold text-card-foreground">Participants</h2>
-              <Button size="sm" onClick={handleShare} variant="outline">
-                <Share2 className="w-4 h-4" />
-              </Button>
+          <div className="flex items-center gap-4 text-sm text-muted-foreground mb-4">
+            <div className="flex items-center gap-1">
+              <Clock className="w-4 h-4" />
+              {timeRemaining}
             </div>
-            <div className="space-y-2">
+            <div className="flex items-center gap-1">
+              <Beer className="w-4 h-4" />
+              {myProgress} / 12 pints
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 pt-4 border-t">
+            <div className="flex flex-wrap gap-2">
               {participants.map((p) => (
-                <div key={p.user_id} className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold">
-                    {p.profiles.display_name?.[0] || "?"}
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-card-foreground">
-                      {p.profiles.display_name}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{p.progress} / 12</p>
+                <div 
+                  key={p.user_id} 
+                  className="relative group"
+                  title={`${p.profiles.display_name} - ${p.progress}/12`}
+                >
+                  {p.profiles.avatar_url ? (
+                    <img 
+                      src={p.profiles.avatar_url} 
+                      alt={p.profiles.display_name}
+                      className="w-10 h-10 rounded-full object-cover border-2 border-primary/20"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold">
+                      {p.profiles.display_name?.[0] || "?"}
+                    </div>
+                  )}
+                  <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-background border-2 border-card flex items-center justify-center text-xs font-bold text-primary">
+                    {p.progress}
                   </div>
                 </div>
               ))}
             </div>
-          </Card>
-        </div>
+            <Button size="sm" onClick={handleShare} variant="outline" className="h-8 px-2">
+              <Share2 className="w-4 h-4" />
+            </Button>
+          </div>
+        </Card>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {Array.from({ length: 12 }, (_, i) => i + 1).map((slotNumber) => {
@@ -186,28 +334,26 @@ export default function ProjectDashboard() {
               <Card
                 key={slotNumber}
                 onClick={() => handleSlotClick(slotNumber)}
-                className={`p-6 text-center cursor-pointer transition-all ${
-                  isCompleted
-                    ? "bg-primary/20 border-primary"
-                    : isNext
+                className={`p-6 text-center cursor-pointer transition-all ${isCompleted
+                  ? "bg-primary/20 border-primary"
+                  : isNext
                     ? "bg-card hover:bg-muted/50 shadow-glow"
                     : "bg-muted/30 opacity-50 cursor-not-allowed"
-                }`}
+                  }`}
               >
                 <div className="flex flex-col items-center gap-3">
                   {isLocked ? (
                     <Lock className="w-8 h-8 text-muted-foreground" />
                   ) : (
                     <Beer
-                      className={`w-8 h-8 ${
-                        isCompleted ? "text-primary" : "text-foreground"
-                      }`}
+                      className={`w-8 h-8 ${isCompleted ? "text-primary" : "text-foreground"
+                        }`}
                     />
                   )}
                   <div>
                     <p className="text-2xl font-bold text-foreground">#{slotNumber}</p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {PINT_PROMPTS[slotNumber - 1]}
+                      {project.prompts?.[slotNumber - 1] || "Mystery prompt"}
                     </p>
                   </div>
                 </div>
@@ -216,6 +362,61 @@ export default function ProjectDashboard() {
           })}
         </div>
       </div>
+
+      {/* Edit Name Dialog */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Project Name</DialogTitle>
+            <DialogDescription>
+              Change the name of your challenge
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            value={editedName}
+            onChange={(e) => setEditedName(e.target.value)}
+            placeholder="Project name"
+            className="mt-4"
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setEditDialogOpen(false)}
+              disabled={updating}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleEditSave}
+              disabled={updating || !editedName.trim()}
+            >
+              {updating ? "Saving..." : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete this project and all its data including photos and submissions. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={updating}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              disabled={updating}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {updating ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
