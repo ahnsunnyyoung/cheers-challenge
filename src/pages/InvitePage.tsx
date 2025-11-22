@@ -26,6 +26,12 @@ export default function InvitePage() {
     }
   }, [projectId, authLoading]);
 
+  useEffect(() => {
+    if (user && project) {
+      checkParticipation();
+    }
+  }, [user, project]);
+
   const loadProject = async () => {
     const { data, error } = await supabase
       .from("projects")
@@ -38,18 +44,17 @@ export default function InvitePage() {
       console.error(error);
     } else {
       setProject(data);
-      if (user) {
-        checkParticipation();
-      }
     }
   };
 
   const checkParticipation = async () => {
+    if (!user || !projectId) return;
+
     const { data } = await supabase
       .from("participants")
       .select("*")
       .eq("project_id", projectId)
-      .eq("user_id", user?.id)
+      .eq("user_id", user.id)
       .single();
 
     if (data) {

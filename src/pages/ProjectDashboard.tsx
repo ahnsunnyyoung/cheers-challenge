@@ -52,6 +52,17 @@ interface Participant {
   };
 }
 
+interface SlotSubmission {
+  slot_number: number;
+  photo_url: string | null;
+  user_id: string;
+  submitted_at: string | null;
+  profiles: {
+    display_name: string;
+    avatar_url: string | null;
+  };
+}
+
 export default function ProjectDashboard() {
   const { projectId } = useParams();
   const { user } = useAuth();
@@ -59,6 +70,7 @@ export default function ProjectDashboard() {
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [myProgress, setMyProgress] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [slotSubmissions, setSlotSubmissions] = useState<Map<number, SlotSubmission[]>>(new Map());
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [removeParticipantDialogOpen, setRemoveParticipantDialogOpen] = useState(false);
@@ -70,6 +82,7 @@ export default function ProjectDashboard() {
   useEffect(() => {
     loadProject();
     loadParticipants();
+    loadSlotSubmissions();
   }, [projectId, user]);
 
   const loadProject = async () => {
@@ -110,6 +123,38 @@ export default function ProjectDashboard() {
       setParticipants(data || []);
       const me = data?.find((p: any) => p.user_id === user?.id);
       setMyProgress(me?.progress || 0);
+    }
+  };
+
+  const loadSlotSubmissions = async () => {
+    const { data, error } = await supabase
+      .from("pint_slots")
+      .select(`
+        slot_number,
+        photo_url,
+        user_id,
+        submitted_at,
+        profiles (
+          display_name,
+          avatar_url
+        )
+      `)
+      .eq("project_id", projectId)
+      .order("submitted_at", { ascending: false });
+
+    if (error) {
+      console.error(error);
+    } else {
+      // Group submissions by slot_number
+      const submissionMap = new Map<number, SlotSubmission[]>();
+      data?.forEach((submission: any) => {
+        const slotNum = submission.slot_number;
+        if (!submissionMap.has(slotNum)) {
+          submissionMap.set(slotNum, []);
+        }
+        submissionMap.get(slotNum)?.push(submission);
+      });
+      setSlotSubmissions(submissionMap);
     }
   };
 
@@ -373,19 +418,38 @@ export default function ProjectDashboard() {
             const isCompleted = slotNumber <= myProgress;
             const isNext = slotNumber === myProgress + 1;
             const isLocked = slotNumber > myProgress + 1;
+            const submissions = slotSubmissions.get(slotNumber) || [];
+
+            // Get user's own submission for background
+            const mySubmission = submissions.find(s => s.user_id === user?.id);
+            const backgroundImage = mySubmission?.photo_url;
+
+            // Find participants whose last completed slot is this slot number
+            const participantsAtThisSlot = participants.filter(
+              p => p.user_id !== user?.id && p.progress === slotNumber
+            );
 
             return (
               <Card
                 key={slotNumber}
                 onClick={() => handleSlotClick(slotNumber)}
-                className={`p-6 text-center cursor-pointer transition-all ${isCompleted
+                className={`relative p-6 text-center cursor-pointer transition-all overflow-hidden ${isCompleted
                   ? "bg-primary/20 border-primary"
                   : isNext
                     ? "bg-card hover:bg-muted/50 shadow-glow"
                     : "bg-muted/30 opacity-50 cursor-not-allowed"
                   }`}
+                style={
+                  backgroundImage
+                    ? {
+                      backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)), url(${backgroundImage})`,
+                      backgroundSize: "cover",
+                      backgroundPosition: "center",
+                    }
+                    : undefined
+                }
               >
-                <div className="flex flex-col items-center gap-3">
+                <div className="flex flex-col items-center gap-3 relative z-10">
                   {isLocked ? (
                     <Lock className="w-8 h-8 text-muted-foreground" />
                   ) : (
@@ -395,12 +459,48 @@ export default function ProjectDashboard() {
                     />
                   )}
                   <div>
-                    <p className="text-2xl font-bold text-foreground">#{slotNumber}</p>
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className={`text-2xl font-bold ${backgroundImage ? "text-white" : "text-foreground"}`}>
+                      #{slotNumber}
+                    </p>
+                    <p className={`text-xs mt-1 ${backgroundImage ? "text-white/80" : "text-muted-foreground"}`}>
                       {project.prompts?.[slotNumber - 1] || "Mystery prompt"}
                     </p>
                   </div>
                 </div>
+
+                {/* Show profiles of participants whose last completed slot is this one */}
+                {participantsAtThisSlot.length > 0 && (
+                  <div className="absolute bottom-2 right-2 z-20 flex -space-x-2">
+                    {participantsAtThisSlot.slice(0, 3).map((participant, index) => (
+                      <div
+                        key={participant.user_id}
+                        className="relative"
+                        style={{ zIndex: 20 + index }}
+                        title={`${participant.profiles.display_name} - ${participant.progress}/12 pints`}
+                      >
+                        {participant.profiles.avatar_url ? (
+                          <img
+                            src={participant.profiles.avatar_url}
+                            alt={participant.profiles.display_name}
+                            className="w-8 h-8 rounded-full object-cover border-2 border-white shadow-lg"
+                          />
+                        ) : (
+                          <div className="w-8 h-8 rounded-full bg-primary/80 flex items-center justify-center text-white font-bold text-xs border-2 border-white shadow-lg">
+                            {participant.profiles.display_name?.[0] || "?"}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {participantsAtThisSlot.length > 3 && (
+                      <div
+                        className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-foreground font-bold text-xs border-2 border-white shadow-lg"
+                        title={`+${participantsAtThisSlot.length - 3} more`}
+                      >
+                        +{participantsAtThisSlot.length - 3}
+                      </div>
+                    )}
+                  </div>
+                )}
               </Card>
             );
           })}
