@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, Upload, Beer, Camera } from "lucide-react";
 import { PintInteraction } from "@/components/PintInteraction";
 import { toast } from "sonner";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 interface PintSlot {
   id: string;
@@ -329,9 +330,12 @@ export default function SlotPage() {
                   .map((slot) => (
                     <Card key={slot.id} className="p-4 md:p-6 bg-card">
                       <div className="flex items-center gap-3 mb-4">
-                        <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-lg">
-                          {slot.profiles.display_name?.[0]?.toUpperCase() || "?"}
-                        </div>
+                        <Avatar>
+                          <AvatarImage src={slot.profiles.avatar_url} />
+                          <AvatarFallback>
+                            {slot.profiles.display_name?.[0]?.toUpperCase() || "?"}
+                          </AvatarFallback>
+                        </Avatar>
                         <p className="font-semibold text-card-foreground">
                           {slot.profiles.display_name}
                         </p>
