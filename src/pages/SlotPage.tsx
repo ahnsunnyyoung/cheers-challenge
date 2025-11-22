@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, Upload, Beer, Camera } from "lucide-react";
+import { PintInteraction } from "@/components/PintInteraction";
 import { toast } from "sonner";
 
 interface PintSlot {
@@ -269,13 +270,14 @@ export default function SlotPage() {
             />
 
             <div className="flex items-center gap-2 mb-4">
-              <Beer className="w-5 h-5 text-primary" />
               <p className="text-base md:text-lg font-medium text-muted-foreground italic">"{prompt}"</p>
             </div>
             <div className="bg-muted/50 rounded-lg p-4">
               <p className="text-sm text-muted-foreground mb-1">Your Answer:</p>
               <p className="text-foreground text-base">{mySlot.answer}</p>
             </div>
+
+            <PintInteraction pintId={mySlot.id} currentUser={user} />
           </Card>
         )}
 
@@ -312,6 +314,8 @@ export default function SlotPage() {
                       <div className="bg-muted/30 rounded-lg p-3">
                         <p className="text-sm text-foreground">{slot.answer}</p>
                       </div>
+
+                      <PintInteraction pintId={slot.id} currentUser={user} />
                     </Card>
                   ))}
               </div>
