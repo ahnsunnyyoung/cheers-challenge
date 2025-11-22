@@ -89,7 +89,7 @@ export default function Home() {
             </div>
           </div>
           <Button variant="outline" onClick={signOut}>
-            <LogOut className="w-4 h-4 mr-2" />
+            <LogOut className="w-4 h-4" />
             Sign Out
           </Button>
         </div>
@@ -123,29 +123,30 @@ export default function Home() {
                   className="p-6 bg-card hover:bg-muted/50 transition-colors cursor-pointer"
                   onClick={() => navigate(`/project/${project.id}`)}
                 >
-                  <div className="flex items-start justify-between">
-                    <div>
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-start justify-between">
                       <h3 className="text-xl font-semibold text-card-foreground mb-2">
                         {project.name}
                       </h3>
-                      <div className="flex gap-4 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-1">
-                          <Users className="w-4 h-4" />
-                          {project.participants[0]?.count || 0} participants
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Clock className="w-4 h-4" />
-                          {getTimeRemaining(project.expires_at)}
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      className={`px-3 py-1 rounded-full text-sm font-medium ${project.status === "active"
+                      <div
+                        className={`px-3 py-1 rounded-full text-sm font-medium ${project.status === "active"
                           ? "bg-primary/20 text-primary"
                           : "bg-muted text-muted-foreground"
-                        }`}
-                    >
-                      {project.status}
+                          }`}
+                      >
+                        {project.status}
+                      </div>
+                    </div>
+
+                    <div className="flex gap-4 text-sm text-muted-foreground">
+                      <div className="flex items-center gap-2">
+                        <Users className="w-4 h-4" />
+                        {project.participants[0]?.count || 0} participants
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-4 h-4" />
+                        {getTimeRemaining(project.expires_at)}
+                      </div>
                     </div>
                   </div>
                 </Card>
