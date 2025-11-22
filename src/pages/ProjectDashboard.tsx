@@ -8,6 +8,7 @@ import { ArrowLeft, Beer, Share2, Trophy, Clock, Lock, Edit, Trash2, MoreVertica
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import confetti from "canvas-confetti";
+import { Notifications } from "@/components/Notifications";
 import {
   Dialog,
   DialogContent,
@@ -138,7 +139,7 @@ export default function ProjectDashboard() {
     // Show random Santa
     const santaCount = 6; // Assuming 6 santa images
     const randomNum = Math.floor(Math.random() * santaCount) + 1;
-    setCelebrationImage(`/santa/santa-${randomNum}.png`);
+    setCelebrationImage(`/images/santa-${randomNum}.png`);
     setShowCelebration(true);
 
     setTimeout(() => {
@@ -393,15 +394,18 @@ export default function ProjectDashboard() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back
           </Button>
-          {project.status === "completed" && (
-            <Button
-              onClick={() => navigate(`/project/${projectId}/results`)}
-              className="bg-gradient-primary"
-            >
-              <Trophy className="w-4 h-4 mr-2" />
-              View Results
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            <Notifications />
+            {project.status === "completed" && (
+              <Button
+                onClick={() => navigate(`/project/${projectId}/results`)}
+                className="bg-gradient-primary"
+              >
+                <Trophy className="w-4 h-4 mr-2" />
+                View Results
+              </Button>
+            )}
+          </div>
         </div>
 
         <Card className="p-6 bg-card mb-6">

@@ -46,9 +46,11 @@ interface Comment {
 interface PintInteractionProps {
     pintId: string;
     currentUser: any;
+    slotOwnerId: string;
+    projectId: string;
 }
 
-export function PintInteraction({ pintId, currentUser }: PintInteractionProps) {
+export function PintInteraction({ pintId, currentUser, slotOwnerId, projectId }: PintInteractionProps) {
     const [cheersCount, setCheersCount] = useState(0);
     const [hasCheered, setHasCheered] = useState(false);
     const [comments, setComments] = useState<Comment[]>([]);
@@ -160,6 +162,17 @@ export function PintInteraction({ pintId, currentUser }: PintInteractionProps) {
                     });
 
                 if (error) throw error;
+
+                // Create notification if cheering someone else's pint
+                if (slotOwnerId && currentUser.id !== slotOwnerId) {
+                    await supabase.from("notifications" as any).insert({
+                        recipient_id: slotOwnerId,
+                        sender_id: currentUser.id,
+                        type: 'like',
+                        project_id: projectId,
+                        slot_id: pintId,
+                    });
+                }
             }
         } catch (error) {
             console.error("Error toggling cheers:", error);
@@ -200,6 +213,18 @@ export function PintInteraction({ pintId, currentUser }: PintInteractionProps) {
             setComments([...comments, data as any]);
             setNewComment("");
             toast.success("Comment added!");
+
+            // Create notification if commenting on someone else's pint
+            if (slotOwnerId && currentUser.id !== slotOwnerId) {
+                await supabase.from("notifications" as any).insert({
+                    recipient_id: slotOwnerId,
+                    sender_id: currentUser.id,
+                    type: 'comment',
+                    project_id: projectId,
+                    slot_id: pintId,
+                    read: false
+                });
+            }
         } catch (error) {
             console.error("Error adding comment:", error);
             toast.error("Failed to add comment");

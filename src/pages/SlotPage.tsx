@@ -135,7 +135,7 @@ export default function SlotPage() {
         .from("pint-photos")
         .getPublicUrl(fileName);
 
-      const { error: slotError } = await supabase
+      const { data: slotData, error: slotError } = await supabase
         .from("pint_slots")
         .insert({
           project_id: projectId,
@@ -143,9 +143,34 @@ export default function SlotPage() {
           slot_number: slotNum,
           photo_url: publicUrl,
           answer: answer.trim(),
-        });
+        })
+        .select()
+        .single();
 
       if (slotError) throw slotError;
+
+      // Notify all participants about new post
+      const { data: participants } = await supabase
+        .from("participants")
+        .select("user_id")
+        .eq("project_id", projectId);
+
+      if (participants && slotData) {
+        const notifications = participants
+          .filter(p => p.user_id !== user.id)
+          .map(p => ({
+            recipient_id: p.user_id,
+            sender_id: user.id,
+            type: 'new_post',
+            project_id: projectId,
+            slot_id: slotData.id,
+            read: false
+          }));
+
+        if (notifications.length > 0) {
+          await supabase.from("notifications" as any).insert(notifications);
+        }
+      }
 
       const { error: progressError } = await supabase
         .from("participants")
@@ -277,7 +302,12 @@ export default function SlotPage() {
               <p className="text-foreground text-base">{mySlot.answer}</p>
             </div>
 
-            <PintInteraction pintId={mySlot.id} currentUser={user} />
+            <PintInteraction
+              pintId={mySlot.id}
+              currentUser={user}
+              slotOwnerId={mySlot.user_id}
+              projectId={projectId || ""}
+            />
           </Card>
         )}
 
@@ -315,7 +345,12 @@ export default function SlotPage() {
                         <p className="text-sm text-foreground">{slot.answer}</p>
                       </div>
 
-                      <PintInteraction pintId={slot.id} currentUser={user} />
+                      <PintInteraction
+                        pintId={slot.id}
+                        currentUser={user}
+                        slotOwnerId={slot.user_id}
+                        projectId={projectId || ""}
+                      />
                     </Card>
                   ))}
               </div>
