@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import SnowEffect from "@/components/SnowEffect";
 import Login from "./pages/Login";
 import Home from "./pages/Home";
 import CreateProject from "./pages/CreateProject";
@@ -21,6 +22,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <SnowEffect />
       <BrowserRouter>
         <AuthProvider>
           <Routes>
