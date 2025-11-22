@@ -4,6 +4,7 @@ interface Snowflake {
     id: number;
     left: number;
     animationDuration: number;
+    animationDelay: number;
     opacity: number;
     size: number;
 }
@@ -12,10 +13,14 @@ const SnowEffect = () => {
     const [snowflakes, setSnowflakes] = useState<Snowflake[]>([]);
 
     useEffect(() => {
-        const flakes: Snowflake[] = Array.from({ length: 50 }, (_, i) => ({
+        const isMobile = window.innerWidth < 768;
+        const flakeCount = isMobile ? 30 : 50;
+
+        const flakes: Snowflake[] = Array.from({ length: flakeCount }, (_, i) => ({
             id: i,
             left: Math.random() * 100,
             animationDuration: Math.random() * 5 + 8,
+            animationDelay: Math.random() * 10,
             opacity: Math.random() * 0.6 + 0.4,
             size: Math.random() * 3 + 2,
         }));
@@ -31,9 +36,11 @@ const SnowEffect = () => {
                     style={{
                         left: `${flake.left}%`,
                         animationDuration: `${flake.animationDuration}s`,
-                        animationDelay: `${Math.random() * 2}s`,
+                        animationDelay: `${flake.animationDelay}s`,
+                        animationIterationCount: 'infinite',
                         opacity: flake.opacity,
                         top: '-10px',
+                        willChange: 'transform',
                     }}
                 >
                     <div

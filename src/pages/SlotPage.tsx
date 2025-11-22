@@ -166,7 +166,7 @@ export default function SlotPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background bg-gradient-dark p-4 md:p-6">
+    <div className="min-h-screen p-4 md:p-6">
       <div className="max-w-4xl mx-auto">
         <Button
           variant="outline"

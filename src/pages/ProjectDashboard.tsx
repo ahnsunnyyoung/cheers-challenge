@@ -325,7 +325,7 @@ export default function ProjectDashboard() {
   const totalSlots = project.prompts.length;
 
   return (
-    <div className="min-h-screen bg-background bg-gradient-dark p-4 md:p-6">
+    <div className="min-h-screen p-4 md:p-6">
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <Button variant="outline" onClick={() => navigate("/")}>

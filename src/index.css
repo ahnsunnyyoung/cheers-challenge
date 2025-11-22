@@ -37,7 +37,7 @@ All colors MUST be HSL.
     --ring: 38 92% 60%;
 
     --radius: 1rem;
-    
+
     --gradient-primary: linear-gradient(135deg, hsl(38 92% 60%), hsl(45 100% 70%));
     --gradient-dark: linear-gradient(180deg, hsl(142 45% 15%), hsl(142 40% 12%));
     --shadow-glow: 0 0 40px hsl(38 92% 60% / 0.3);
@@ -97,16 +97,17 @@ All colors MUST be HSL.
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground bg-gradient-dark min-h-screen;
   }
 }
 
 @keyframes fall {
   0% {
-    transform: translateY(-10px) translateX(0);
+    transform: translateY(-100px) translateX(0);
   }
+
   100% {
-    transform: translateY(100vh) translateX(100px);
+    transform: translateY(calc(100vh + 100px)) translateX(30px);
   }
 }
 

@@ -23,55 +23,57 @@ const App = () => (
       <Toaster />
       <Sonner />
       <SnowEffect />
-      <BrowserRouter>
-        <AuthProvider>
-          <Routes>
-            <Route path="/login" element={<Login />} />
-            <Route path="/invite/:projectId" element={<InvitePage />} />
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <Home />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/create"
-              element={
-                <ProtectedRoute>
-                  <CreateProject />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/project/:projectId"
-              element={
-                <ProtectedRoute>
-                  <ProjectDashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/project/:projectId/slot/:slotNumber"
-              element={
-                <ProtectedRoute>
-                  <SlotPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/project/:projectId/results"
-              element={
-                <ProtectedRoute>
-                  <ResultsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </AuthProvider>
-      </BrowserRouter>
+      <div className="relative z-10">
+        <BrowserRouter>
+          <AuthProvider>
+            <Routes>
+              <Route path="/login" element={<Login />} />
+              <Route path="/invite/:projectId" element={<InvitePage />} />
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <Home />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/create"
+                element={
+                  <ProtectedRoute>
+                    <CreateProject />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/project/:projectId"
+                element={
+                  <ProtectedRoute>
+                    <ProjectDashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/project/:projectId/slot/:slotNumber"
+                element={
+                  <ProtectedRoute>
+                    <SlotPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/project/:projectId/results"
+                element={
+                  <ProtectedRoute>
+                    <ResultsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </AuthProvider>
+        </BrowserRouter>
+      </div>
     </TooltipProvider>
   </QueryClientProvider>
 );
