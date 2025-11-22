@@ -290,6 +290,15 @@ export default function ProjectDashboard() {
     }
   };
 
+  const handleCheersClick = () => {
+    const nextSlot = myProgress + 1;
+    if (nextSlot <= totalSlots) {
+      navigate(`/project/${projectId}/slot/${nextSlot}`);
+    } else {
+      toast.error("You've completed all pints! 🎉");
+    }
+  };
+
   const isOwner = project?.creator_id === user?.id;
 
   if (loading) {
@@ -312,6 +321,8 @@ export default function ProjectDashboard() {
   const timeRemaining = isExpired
     ? "Completed"
     : formatDistanceToNow(new Date(project.expires_at), { addSuffix: true });
+
+  const totalSlots = project.prompts.length;
 
   return (
     <div className="min-h-screen bg-background bg-gradient-dark p-4 md:p-6">
@@ -366,7 +377,7 @@ export default function ProjectDashboard() {
             </div>
             <div className="flex items-center gap-1">
               <Beer className="w-4 h-4" />
-              {myProgress} / 12 pints
+              {myProgress} / {totalSlots} pints
             </div>
           </div>
 
@@ -376,7 +387,7 @@ export default function ProjectDashboard() {
                 <div
                   key={p.user_id}
                   className="relative group"
-                  title={`${p.profiles.display_name} - ${p.progress}/12`}
+                  title={`${p.profiles.display_name} - ${p.progress}/${totalSlots}`}
                 >
                   {p.profiles.avatar_url ? (
                     <img
@@ -413,8 +424,8 @@ export default function ProjectDashboard() {
           </div>
         </Card>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((slotNumber) => {
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-24">
+          {Array.from({ length: totalSlots }, (_, i) => i + 1).map((slotNumber) => {
             const isCompleted = slotNumber <= myProgress;
             const isNext = slotNumber === myProgress + 1;
             const isLocked = slotNumber > myProgress + 1;
@@ -476,7 +487,7 @@ export default function ProjectDashboard() {
                         key={participant.user_id}
                         className="relative"
                         style={{ zIndex: 20 + index }}
-                        title={`${participant.profiles.display_name} - ${participant.progress}/12 pints`}
+                        title={`${participant.profiles.display_name} - ${participant.progress}/${totalSlots} pints`}
                       >
                         {participant.profiles.avatar_url ? (
                           <img
@@ -583,6 +594,20 @@ export default function ProjectDashboard() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Fixed Cheers Button - Register Next Pint */}
+      {myProgress < totalSlots && (
+        <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50">
+          <Button
+            onClick={handleCheersClick}
+            size="lg"
+            className="bg-gradient-primary shadow-lg hover:shadow-xl transition-all h-14 px-4 text-lg font-bold"
+          >
+            <Beer className="w-6 h-6" />
+            Cheers!
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
