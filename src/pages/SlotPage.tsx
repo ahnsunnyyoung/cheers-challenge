@@ -206,7 +206,7 @@ export default function SlotPage() {
 
         <div className="text-center mb-6 md:mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-primary mb-4">
-            <Beer className="w-8 h-8 text-primary-foreground" />
+            <img src="/images/flower.png" alt="Flower" className="w-12 h-12" />
           </div>
           <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-3">Pint #{slotNum}</h1>
         </div>

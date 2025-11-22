@@ -81,7 +81,7 @@ export default function Home() {
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-full bg-gradient-primary flex items-center justify-center">
-              <Beer className="w-6 h-6 text-primary-foreground" />
+              <img src="/images/flower.png" alt="Flower" className="w-8 h-8" />
             </div>
             <div>
               <h1 className="text-3xl font-bold text-foreground">Cheers12</h1>
