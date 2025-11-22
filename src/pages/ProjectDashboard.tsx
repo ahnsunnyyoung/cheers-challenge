@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { ArrowLeft, Beer, Share2, Trophy, Clock, Lock, Edit, Trash2, MoreVertical, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
+import confetti from "canvas-confetti";
 import {
   Dialog,
   DialogContent,
@@ -77,13 +78,73 @@ export default function ProjectDashboard() {
   const [participantToRemove, setParticipantToRemove] = useState<Participant | null>(null);
   const [editedName, setEditedName] = useState("");
   const [updating, setUpdating] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
+  const [celebrationImage, setCelebrationImage] = useState("");
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     loadProject();
     loadParticipants();
     loadSlotSubmissions();
   }, [projectId, user]);
+
+  useEffect(() => {
+    if (location.state?.pintCompleted) {
+      triggerCelebration();
+      // Clear the state to prevent re-triggering
+      window.history.replaceState({}, document.title);
+    }
+  }, [location]);
+
+  const triggerCelebration = () => {
+    // Trigger confetti
+    const duration = 1000;
+    const end = Date.now() + duration;
+    const colors = ['#8b181d', '#6f0f11', '#e6be9a'];
+
+    (function frame() {
+      if (Math.random() < 0.2) {
+        confetti({
+          particleCount: 3,
+          angle: 60,
+          spread: 20,
+          origin: { x: 0 },
+          colors: colors,
+          startVelocity: 45,
+          gravity: 1,
+          scalar: 0.8,
+        });
+      }
+
+      if (Math.random() < 0.2) {
+        confetti({
+          particleCount: 1,
+          angle: 120,
+          spread: 20,
+          origin: { x: 1 },
+          colors: colors,
+          startVelocity: 45,
+          gravity: 1,
+          scalar: 0.6,
+        });
+      }
+
+      if (Date.now() < end) {
+        requestAnimationFrame(frame);
+      }
+    }());
+
+    // Show random Santa
+    const santaCount = 6; // Assuming 6 santa images
+    const randomNum = Math.floor(Math.random() * santaCount) + 1;
+    setCelebrationImage(`/santa/santa-${randomNum}.png`);
+    setShowCelebration(true);
+
+    setTimeout(() => {
+      setShowCelebration(false);
+    }, 4000);
+  };
 
   const loadProject = async () => {
     const { data, error } = await supabase
@@ -606,6 +667,25 @@ export default function ProjectDashboard() {
             <Beer className="w-6 h-6" />
             Cheers!
           </Button>
+        </div>
+      )}
+
+      {/* Celebration Overlay */}
+      {showCelebration && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center pointer-events-none bg-black/20 backdrop-blur-sm transition-all duration-500">
+          <div className="relative flex flex-col items-center animate-celebration">
+            <div className="text-4xl md:text-6xl font-bold text-white mb-2 drop-shadow-[0_0_15px_rgba(255,215,0,0.5)] font-serif">
+              Cheers! 🍻
+            </div>
+            <img
+              src={celebrationImage}
+              alt="Santa Celebration"
+              className="w-64 h-64 md:w-80 md:h-80 object-contain"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+            />
+          </div>
         </div>
       )}
     </div>

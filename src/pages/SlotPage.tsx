@@ -156,7 +156,7 @@ export default function SlotPage() {
       if (progressError) throw progressError;
 
       toast.success(`🍺 Pint #${slotNum} completed!`);
-      navigate(`/project/${projectId}`);
+      navigate(`/project/${projectId}`, { state: { pintCompleted: true } });
     } catch (error: any) {
       toast.error(error.message || "Failed to submit. Please try again.");
       console.error(error);
