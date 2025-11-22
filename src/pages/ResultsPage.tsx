@@ -26,8 +26,15 @@ interface PintSlot {
   };
 }
 
+interface Project {
+  id: string;
+  name: string;
+  prompts: string[];
+}
+
 export default function ResultsPage() {
   const { projectId } = useParams();
+  const [project, setProject] = useState<Project | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [allSlots, setAllSlots] = useState<PintSlot[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,6 +45,12 @@ export default function ResultsPage() {
   }, [projectId]);
 
   const loadResults = async () => {
+    const { data: projectData, error: projError } = await supabase
+      .from("projects")
+      .select("id, name, prompts")
+      .eq("id", projectId)
+      .single();
+
     const { data: participantData, error: pError } = await supabase
       .from("participants")
       .select(`
@@ -62,10 +75,11 @@ export default function ResultsPage() {
       .eq("project_id", projectId)
       .order("slot_number", { ascending: true });
 
-    if (pError || sError) {
+    if (projError || pError || sError) {
       toast.error("Failed to load results");
-      console.error(pError || sError);
+      console.error(projError || pError || sError);
     } else {
+      setProject(projectData as unknown as Project);
       setParticipants(participantData || []);
       setAllSlots(slotsData || []);
     }
@@ -113,11 +127,10 @@ export default function ResultsPage() {
             {participants.map((p, index) => (
               <div
                 key={p.user_id}
-                className={`flex items-center gap-4 p-4 rounded-lg ${
-                  index === 0
-                    ? "bg-gradient-primary/20 border-2 border-primary"
-                    : "bg-muted/30"
-                }`}
+                className={`flex items-center gap-4 p-4 rounded-lg ${index === 0
+                  ? "bg-gradient-primary/20 border-2 border-primary"
+                  : "bg-muted/30"
+                  }`}
               >
                 <div className="flex-shrink-0">{getMedalIcon(index)}</div>
                 <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-lg">
@@ -137,23 +150,68 @@ export default function ResultsPage() {
 
         <h2 className="text-2xl font-bold text-foreground mb-6">Photo Gallery</h2>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {allSlots.map((slot) => (
-            <Card key={slot.id} className="overflow-hidden bg-card">
-              <img
-                src={slot.photo_url}
-                alt={`Pint ${slot.slot_number}`}
-                className="w-full h-48 object-cover"
-              />
-              <div className="p-3">
-                <p className="text-xs font-semibold text-card-foreground">
-                  {slot.profiles.display_name} - Pint #{slot.slot_number}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                  {slot.answer}
-                </p>
-              </div>
-            </Card>
-          ))}
+          {(() => {
+            // Group slots by slot_number
+            const slotsByNumber = new Map<number, PintSlot[]>();
+            allSlots.forEach((slot) => {
+              if (!slotsByNumber.has(slot.slot_number)) {
+                slotsByNumber.set(slot.slot_number, []);
+              }
+              slotsByNumber.get(slot.slot_number)?.push(slot);
+            });
+
+            // Sort slot numbers
+            const sortedSlotNumbers = Array.from(slotsByNumber.keys()).sort((a, b) => a - b);
+
+            // Create array of cards (question cards + photo cards)
+            const cards: JSX.Element[] = [];
+
+            sortedSlotNumbers.forEach((slotNumber) => {
+              const slotsForThisNumber = slotsByNumber.get(slotNumber) || [];
+              const prompt = project?.prompts?.[slotNumber - 1] || "Mystery prompt";
+
+              // Add question card
+              cards.push(
+                <Card
+                  key={`question-${slotNumber}`}
+                  className="p-6 bg-gradient-primary/10 border-2 border-primary/30 flex flex-col justify-center items-center text-center"
+                >
+                  <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center mb-3">
+                    <Beer className="w-6 h-6 text-primary" />
+                  </div>
+                  <p className="text-sm font-semibold text-primary mb-2">
+                    Pint #{slotNumber}
+                  </p>
+                  <p className="text-sm font-bold text-card-foreground leading-tight">
+                    {prompt}
+                  </p>
+                </Card>
+              );
+
+              // Add photo cards
+              slotsForThisNumber.forEach((slot) => {
+                cards.push(
+                  <Card key={slot.id} className="overflow-hidden bg-card">
+                    <img
+                      src={slot.photo_url}
+                      alt={`Pint ${slot.slot_number}`}
+                      className="w-full h-48 object-cover"
+                    />
+                    <div className="p-3">
+                      <p className="text-xs font-semibold text-card-foreground">
+                        {slot.profiles.display_name}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+                        {slot.answer}
+                      </p>
+                    </div>
+                  </Card>
+                );
+              });
+            });
+
+            return cards;
+          })()}
         </div>
       </div>
     </div>
