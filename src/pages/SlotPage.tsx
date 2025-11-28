@@ -30,7 +30,7 @@ export default function SlotPage() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [prompt, setPrompt] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -39,8 +39,17 @@ export default function SlotPage() {
   const slotNum = parseInt(slotNumber || "1");
 
   useEffect(() => {
-    loadProject();
-    loadSlots();
+    const loadData = async () => {
+      setLoading(true);
+      try {
+        await Promise.all([loadProject(), loadSlots()]);
+      } catch (error) {
+        console.error("Error loading data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadData();
   }, [projectId, slotNumber, user]);
 
   const loadProject = async () => {
@@ -191,6 +200,14 @@ export default function SlotPage() {
       setUploading(false);
     }
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"></div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen p-4 md:p-6">
