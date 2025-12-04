@@ -10,7 +10,7 @@ import { toast } from "sonner";
 interface Project {
   id: string;
   name: string;
-  status: string;
+  expires_at: string;
 }
 
 export default function InvitePage() {
@@ -114,6 +114,8 @@ export default function InvitePage() {
     );
   }
 
+  const isExpired = new Date(project.expires_at) < new Date();
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-background bg-gradient-dark p-4">
       <Card className="max-w-md w-full p-8 bg-card text-center">
@@ -127,10 +129,10 @@ export default function InvitePage() {
         </p>
         <Button
           onClick={handleJoin}
-          disabled={joining || project.status === "completed"}
+          disabled={joining || isExpired}
           className="w-full h-12 text-lg font-semibold bg-gradient-primary"
         >
-          {joining ? "Joining..." : project.status === "completed" ? "Challenge Ended" : "Join Challenge"}
+          {joining ? "Joining..." : isExpired ? "Challenge Ended" : "Join Challenge"}
         </Button>
       </Card>
     </div>

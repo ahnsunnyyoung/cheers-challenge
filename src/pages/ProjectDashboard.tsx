@@ -41,7 +41,6 @@ interface Project {
   creator_id: string;
   created_at: string;
   expires_at: string;
-  status: string;
   prompts: string[];
 }
 
@@ -221,6 +220,10 @@ export default function ProjectDashboard() {
   };
 
   const handleShare = async () => {
+    if (isExpired) {
+      toast.error("This challenge is completed!");
+      return;
+    }
     const inviteUrl = `${window.location.origin}/invite/${projectId}`;
 
     try {
@@ -262,6 +265,10 @@ export default function ProjectDashboard() {
   };
 
   const handleSlotClick = (slotNumber: number) => {
+    if (isExpired) {
+      toast.error("This challenge is completed!");
+      return;
+    }
     if (slotNumber <= myProgress + 1) {
       navigate(`/project/${projectId}/slot/${slotNumber}`);
     } else {
@@ -396,7 +403,7 @@ export default function ProjectDashboard() {
           </Button>
           <div className="flex items-center gap-2">
             <Notifications />
-            {project.status === "completed" && (
+            {(myProgress === totalSlots || isExpired) && (
               <Button
                 onClick={() => navigate(`/project/${projectId}/results`)}
                 className="bg-gradient-primary"
@@ -661,7 +668,7 @@ export default function ProjectDashboard() {
       </AlertDialog>
 
       {/* Fixed Cheers Button - Register Next Pint */}
-      {myProgress < totalSlots && (
+      {(myProgress < totalSlots) && !isExpired && (
         <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50">
           <Button
             onClick={handleCheersClick}

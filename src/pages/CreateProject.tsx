@@ -34,7 +34,6 @@ export default function CreateProject() {
           name: name.trim(),
           creator_id: user.id,
           expires_at: expiresAt.toISOString(),
-          status: "active",
           prompts: randomPrompts,
         })
         .select()

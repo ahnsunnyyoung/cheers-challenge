@@ -13,7 +13,6 @@ interface Project {
   name: string;
   created_at: string;
   expires_at: string;
-  status: string;
   participants: { count: number }[];
 }
 
@@ -51,7 +50,6 @@ export default function Home() {
           name,
           created_at,
           expires_at,
-          status,
           participants (count)
         )
       `)
@@ -73,6 +71,12 @@ export default function Home() {
     const now = new Date();
     const expiry = new Date(expiresAt);
     return expiry > now ? formatDistanceToNow(expiry, { addSuffix: true }) : "Completed";
+  };
+
+  const getStatus = (expiresAt: string) => {
+    const now = new Date();
+    const expiry = new Date(expiresAt);
+    return expiry > now ? "Active" : "Done";
   };
 
   return (
@@ -129,12 +133,12 @@ export default function Home() {
                         {project.name}
                       </h3>
                       <div
-                        className={`px-3 py-1 rounded-full text-sm font-medium ${project.status === "active"
+                        className={`px-3 py-1 rounded-full text-sm font-medium ${getStatus(project.expires_at) === "Done"
                           ? "bg-primary/20 text-primary"
                           : "bg-muted text-muted-foreground"
                           }`}
                       >
-                        {project.status}
+                        {getStatus(project.expires_at)}
                       </div>
                     </div>
 
