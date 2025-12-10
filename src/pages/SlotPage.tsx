@@ -214,11 +214,11 @@ export default function SlotPage() {
       <div className="max-w-4xl mx-auto">
         <Button
           variant="outline"
-          onClick={() => navigate(`/project/${projectId}`)}
+          onClick={() => navigate(-1)}
           className="mb-6"
         >
           <ArrowLeft className="w-4 h-4 mr-2" />
-          Back to Challenge
+          Back
         </Button>
 
         <div className="text-center mb-6 md:mb-8">

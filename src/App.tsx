@@ -63,11 +63,7 @@ const App = () => (
               />
               <Route
                 path="/project/:projectId/results"
-                element={
-                  <ProtectedRoute>
-                    <ResultsPage />
-                  </ProtectedRoute>
-                }
+                element={<ResultsPage />}
               />
               <Route path="*" element={<NotFound />} />
             </Routes>
