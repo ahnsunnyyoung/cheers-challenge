@@ -144,16 +144,27 @@ export default function ResultsPage() {
 
   const handleShare = async () => {
     const resultsUrl = `${window.location.origin}/project/${projectId}/results`;
+    const shareData = {
+      title: project?.name ? `${project.name} - Final Results` : "Challenge Results",
+      text: "Check out the final results of this challenge!",
+      url: resultsUrl,
+    };
 
     try {
-      // Try modern clipboard API first
+      // Try Web Share API first
+      if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+        await navigator.share(shareData);
+        return;
+      }
+
+      // Fallback to clipboard copy
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(resultsUrl);
         toast.success("Results link copied!");
         return;
       }
 
-      // Fallback method for older browsers or when clipboard API fails
+      // Fallback method for older browsers
       const textArea = document.createElement("textarea");
       textArea.value = resultsUrl;
       textArea.style.position = "fixed";
@@ -173,13 +184,29 @@ export default function ResultsPage() {
       } finally {
         document.body.removeChild(textArea);
       }
-    } catch (error) {
-      console.error("Copy failed:", error);
-      // Show the URL in a prompt as last resort
-      toast.error("Copy failed. Here's the link:");
-      setTimeout(() => {
-        prompt("Copy this results link:", resultsUrl);
-      }, 100);
+    } catch (error: any) {
+      // User cancelled share or error occurred
+      if (error.name === 'AbortError') {
+        return; // User cancelled, don't show error
+      }
+      console.error("Share failed:", error);
+      // Try clipboard as last resort
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(resultsUrl);
+          toast.success("Results link copied!");
+        } else {
+          toast.error("Share not available. Here's the link:");
+          setTimeout(() => {
+            prompt("Copy this results link:", resultsUrl);
+          }, 100);
+        }
+      } catch (clipboardError) {
+        toast.error("Share not available. Here's the link:");
+        setTimeout(() => {
+          prompt("Copy this results link:", resultsUrl);
+        }, 100);
+      }
     }
   };
 

@@ -225,16 +225,26 @@ export default function ProjectDashboard() {
       return;
     }
     const inviteUrl = `${window.location.origin}/invite/${projectId}`;
+    const shareData = {
+      title: project?.name ? `Join ${project.name}` : "Join Challenge",
+      url: inviteUrl,
+    };
 
     try {
-      // Try modern clipboard API first
+      // Try Web Share API first
+      if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+        await navigator.share(shareData);
+        return;
+      }
+
+      // Fallback to clipboard copy
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(inviteUrl);
         toast.success("Invite link copied!");
         return;
       }
 
-      // Fallback method for older browsers or when clipboard API fails
+      // Fallback method for older browsers
       const textArea = document.createElement("textarea");
       textArea.value = inviteUrl;
       textArea.style.position = "fixed";
@@ -254,13 +264,29 @@ export default function ProjectDashboard() {
       } finally {
         document.body.removeChild(textArea);
       }
-    } catch (error) {
-      console.error("Copy failed:", error);
-      // Show the URL in a prompt as last resort
-      toast.error("Copy failed. Here's the link:");
-      setTimeout(() => {
-        prompt("Copy this invitation link:", inviteUrl);
-      }, 100);
+    } catch (error: any) {
+      // User cancelled share or error occurred
+      if (error.name === 'AbortError') {
+        return; // User cancelled, don't show error
+      }
+      console.error("Share failed:", error);
+      // Try clipboard as last resort
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(inviteUrl);
+          toast.success("Invite link copied!");
+        } else {
+          toast.error("Share not available. Here's the link:");
+          setTimeout(() => {
+            prompt("Copy this invitation link:", inviteUrl);
+          }, 100);
+        }
+      } catch (clipboardError) {
+        toast.error("Share not available. Here's the link:");
+        setTimeout(() => {
+          prompt("Copy this invitation link:", inviteUrl);
+        }, 100);
+      }
     }
   };
 
