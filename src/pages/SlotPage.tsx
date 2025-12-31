@@ -237,10 +237,9 @@ export default function SlotPage() {
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  capture="environment"
                   onChange={handlePhotoChange}
                   className="hidden"
-                  required
+                  
                 />
 
                 {!photoPreview ? (
