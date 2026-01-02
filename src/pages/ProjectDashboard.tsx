@@ -84,12 +84,6 @@ export default function ProjectDashboard() {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
-  
-  // iOS 감지
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || 
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  // 안드로이드 감지
-  const isAndroid = /Android/.test(navigator.userAgent);
 
   useEffect(() => {
     loadProject();
@@ -303,26 +297,32 @@ export default function ProjectDashboard() {
       toast.error("This challenge is completed!");
       return;
     }
-    if (slotNumber <= myProgress + 1) {
-      // 먼저 카메라 열기
+
+    const submissions = slotSubmissions.get(slotNumber) || [];
+    const mySubmission = submissions.find(s => s.user_id === user?.id);
+
+    if (submissions.length > 0) {
+      navigate(`/project/${projectId}/slot/${slotNumber}`);
+      return;
+    }
+    if (slotNumber === myProgress + 1) {
       setPendingSlotNumber(slotNumber);
       if (cameraInputRef.current) {
         cameraInputRef.current.click();
       }
-    } else {
-      toast.error("Complete previous pints first!");
+      return;
     }
+    toast.error("Complete previous pints first!");
   };
+
 
   const handlePhotoTaken = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0] && pendingSlotNumber) {
       const file = e.target.files[0];
-      // 사진을 찍은 후에만 SlotPage로 이동
       navigate(`/project/${projectId}/slot/${pendingSlotNumber}`, {
         state: { photoFile: file }
       });
       setPendingSlotNumber(null);
-      // input 초기화
       e.target.value = '';
     }
   };
