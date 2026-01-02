@@ -59,10 +59,10 @@ export default function Home() {
       toast.error("Failed to load projects");
       console.error(error);
     } else {
-      const projectsList = participantData
+      const projects = participantData
         ?.map((p: any) => p.projects)
         .filter(Boolean) as Project[];
-      setProjects(projectsList || []);
+      setProjects(projects.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()) || []);
     }
     setLoading(false);
   };
