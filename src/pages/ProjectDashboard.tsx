@@ -413,7 +413,10 @@ export default function ProjectDashboard() {
   const handleCheersClick = () => {
     const nextSlot = myProgress + 1;
     if (nextSlot <= totalSlots) {
-      navigate(`/project/${projectId}/slot/${nextSlot}`);
+      setPendingSlotNumber(nextSlot);
+      if (cameraInputRef.current) {
+        cameraInputRef.current.click();
+      }
     } else {
       toast.error("You've completed all pints! 🎉");
     }
