@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -80,8 +80,16 @@ export default function ProjectDashboard() {
   const [updating, setUpdating] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
   const [celebrationImage, setCelebrationImage] = useState("");
+  const [pendingSlotNumber, setPendingSlotNumber] = useState<number | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
+  
+  // iOS 감지
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || 
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // 안드로이드 감지
+  const isAndroid = /Android/.test(navigator.userAgent);
 
   useEffect(() => {
     loadProject();
@@ -296,9 +304,26 @@ export default function ProjectDashboard() {
       return;
     }
     if (slotNumber <= myProgress + 1) {
-      navigate(`/project/${projectId}/slot/${slotNumber}`);
+      // 먼저 카메라 열기
+      setPendingSlotNumber(slotNumber);
+      if (cameraInputRef.current) {
+        cameraInputRef.current.click();
+      }
     } else {
       toast.error("Complete previous pints first!");
+    }
+  };
+
+  const handlePhotoTaken = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0] && pendingSlotNumber) {
+      const file = e.target.files[0];
+      // 사진을 찍은 후에만 SlotPage로 이동
+      navigate(`/project/${projectId}/slot/${pendingSlotNumber}`, {
+        state: { photoFile: file }
+      });
+      setPendingSlotNumber(null);
+      // input 초기화
+      e.target.value = '';
     }
   };
 
@@ -725,6 +750,16 @@ export default function ProjectDashboard() {
           </div>
         </div>
       )}
+
+      {/* Hidden camera input for slot clicks */}
+      <Input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handlePhotoTaken}
+        className="hidden"
+      />
     </div>
   );
 }

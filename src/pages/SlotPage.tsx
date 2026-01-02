@@ -1,12 +1,12 @@
 import { useEffect, useState, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Upload, Beer, Camera } from "lucide-react";
+import { ArrowLeft, Beer, Camera } from "lucide-react";
 import { PintInteraction } from "@/components/PintInteraction";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -25,6 +25,7 @@ interface PintSlot {
 export default function SlotPage() {
   const { projectId, slotNumber } = useParams();
   const { user } = useAuth();
+  const location = useLocation();
   const [slots, setSlots] = useState<PintSlot[]>([]);
   const [mySlot, setMySlot] = useState<PintSlot | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -68,16 +69,23 @@ export default function SlotPage() {
     }
   };
 
-  // 자동으로 사진 선택 창 열기 (제출하지 않은 경우)
+  // location state에서 사진 받아오기
   useEffect(() => {
-    if (!mySlot && !loading && fileInputRef.current) {
-      // 약간의 딜레이 후 자동으로 파일 선택 열기
-      const timer = setTimeout(() => {
-        fileInputRef.current?.click();
-      }, 500);
-      return () => clearTimeout(timer);
+    if (location.state?.photoFile) {
+      const file = location.state.photoFile as File;
+      setPhoto(file);
+      
+      // 미리보기 생성
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setPhotoPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+      
+      // state 초기화
+      window.history.replaceState({}, document.title);
     }
-  }, [mySlot, loading]);
+  }, [location.state]);
 
   const loadSlots = async () => {
     const { data, error } = await supabase
@@ -237,9 +245,9 @@ export default function SlotPage() {
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
+                  capture="environment"
                   onChange={handlePhotoChange}
                   className="hidden"
-                  
                 />
 
                 {!photoPreview ? (
