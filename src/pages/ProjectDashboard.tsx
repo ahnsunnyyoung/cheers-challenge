@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArrowLeft, Beer, Share2, Trophy, Clock, Lock, Edit, Trash2, MoreVertical, X } from "lucide-react";
@@ -149,68 +149,31 @@ export default function ProjectDashboard() {
   };
 
   const loadProject = async () => {
-    const { data, error } = await supabase
-      .from("projects")
-      .select("*")
-      .eq("id", projectId)
-      .single();
-
-    if (error) {
+    try {
+      setProject(await api<Project>(`/projects/${projectId}`));
+    } catch (error) {
       toast.error("Failed to load project");
       console.error(error);
-    } else {
-      setProject({
-        ...data,
-        prompts: (data as any).prompts || []
-      });
     }
     setLoading(false);
   };
 
   const loadParticipants = async () => {
-    const { data, error } = await supabase
-      .from("participants")
-      .select(`
-        user_id,
-        progress,
-        profiles (
-          display_name,
-          avatar_url
-        )
-      `)
-      .eq("project_id", projectId);
-
-    if (error) {
-      console.error(error);
-    } else {
-      setParticipants(data || []);
-      const me = data?.find((p: any) => p.user_id === user?.id);
+    try {
+      const data = await api<Participant[]>(`/projects/${projectId}/participants`);
+      setParticipants(data);
+      const me = data.find((p) => p.user_id === user?.id);
       setMyProgress(me?.progress || 0);
+    } catch (error) {
+      console.error(error);
     }
   };
 
   const loadSlotSubmissions = async () => {
-    const { data, error } = await supabase
-      .from("pint_slots")
-      .select(`
-        slot_number,
-        photo_url,
-        user_id,
-        submitted_at,
-        profiles (
-          display_name,
-          avatar_url
-        )
-      `)
-      .eq("project_id", projectId)
-      .order("submitted_at", { ascending: false });
-
-    if (error) {
-      console.error(error);
-    } else {
-      // Group submissions by slot_number
+    try {
+      const data = await api<SlotSubmission[]>(`/projects/${projectId}/slots`);
       const submissionMap = new Map<number, SlotSubmission[]>();
-      data?.forEach((submission: any) => {
+      data.forEach((submission) => {
         const slotNum = submission.slot_number;
         if (!submissionMap.has(slotNum)) {
           submissionMap.set(slotNum, []);
@@ -218,6 +181,8 @@ export default function ProjectDashboard() {
         submissionMap.get(slotNum)?.push(submission);
       });
       setSlotSubmissions(submissionMap);
+    } catch (error) {
+      console.error(error);
     }
   };
 
@@ -339,13 +304,7 @@ export default function ProjectDashboard() {
 
     setUpdating(true);
     try {
-      const { error } = await supabase
-        .from("projects")
-        .update({ name: editedName.trim() })
-        .eq("id", projectId)
-        .eq("creator_id", user?.id);
-
-      if (error) throw error;
+      await api(`/projects/${projectId}`, { method: "PATCH", body: { name: editedName.trim() } });
 
       setProject({ ...project, name: editedName.trim() });
       setEditDialogOpen(false);
@@ -361,13 +320,7 @@ export default function ProjectDashboard() {
   const handleDeleteConfirm = async () => {
     setUpdating(true);
     try {
-      const { error } = await supabase
-        .from("projects")
-        .delete()
-        .eq("id", projectId)
-        .eq("creator_id", user?.id);
-
-      if (error) throw error;
+      await api(`/projects/${projectId}`, { method: "DELETE" });
 
       toast.success("Project deleted!");
       navigate("/");
@@ -390,16 +343,10 @@ export default function ProjectDashboard() {
 
     setUpdating(true);
     try {
-      const { error } = await supabase
-        .from("participants")
-        .delete()
-        .eq("project_id", projectId)
-        .eq("user_id", participantToRemove.user_id);
-
-      if (error) throw error;
+      await api(`/projects/${projectId}/participants/${participantToRemove.user_id}`, { method: "DELETE" });
 
       toast.success("Participant removed!");
-      await loadParticipants();
+      await Promise.all([loadParticipants(), loadSlotSubmissions()]);
     } catch (error: any) {
       toast.error(error.message || "Failed to remove participant");
       console.error(error);

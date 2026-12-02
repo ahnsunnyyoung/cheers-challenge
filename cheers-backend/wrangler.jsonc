@@ -1,0 +1,25 @@
+{
+	"name": "cheers-backend",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-29",
+	"observability": {
+		"enabled": true,
+	},
+	"vars": {
+		"FRONTEND_ORIGIN": "https://cheers-challenge.ahnsunnyyoung.com",
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "cheers-challenge-migration",
+			"database_id": "77c6a0b3-2ccc-4fb7-9af1-69c464d6b03e",
+			"migrations_dir": "migrations",
+		},
+	],
+	"kv_namespaces": [
+		{
+			"binding": "PHOTOS",
+			"id": "63d39604d6b243568f90baeadec131d9",
+		},
+	],
+}

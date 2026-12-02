@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -28,28 +28,15 @@ export default function CreateProject() {
       // Generate random prompts for this project
       const randomPrompts = getRandomPrompts(12);
 
-      const { data: project, error: projectError } = await supabase
-        .from("projects")
-        .insert({
+      // 서버가 프로젝트를 만들면서 만든 사람을 참가자로 함께 등록한다.
+      const project = await api<{ id: string }>("/projects", {
+        method: "POST",
+        body: {
           name: name.trim(),
-          creator_id: user.id,
           expires_at: expiresAt.toISOString(),
           prompts: randomPrompts,
-        })
-        .select()
-        .single();
-
-      if (projectError) throw projectError;
-
-      const { error: participantError } = await supabase
-        .from("participants")
-        .insert({
-          project_id: project.id,
-          user_id: user.id,
-          progress: 0,
-        });
-
-      if (participantError) throw participantError;
+        },
+      });
 
       toast.success("Challenge created!");
       navigate(`/project/${project.id}`);

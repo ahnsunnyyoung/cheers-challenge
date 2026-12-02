@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -72,47 +72,12 @@ export function PintInteraction({ pintId, currentUser, slotOwnerId, projectId }:
     const loadInteractions = async () => {
         setLoading(true);
         try {
-            // Load Cheers
-            const { count, error: cheersError } = await supabase
-                .from("pint_cheers" as any)
-                .select("*", { count: "exact", head: true })
-                .eq("pint_slot_id", pintId);
-
-            if (cheersError) console.error("Error loading cheers count:", cheersError);
-            else setCheersCount(count || 0);
-
-            if (currentUser) {
-                const { data: myCheer, error: myCheerError } = await supabase
-                    .from("pint_cheers" as any)
-                    .select("id")
-                    .eq("pint_slot_id", pintId)
-                    .eq("user_id", currentUser.id)
-                    .maybeSingle();
-
-                if (myCheerError) console.error("Error checking my cheer:", myCheerError);
-                else setHasCheered(!!myCheer);
-            }
-
-            // Load Comments
-            const { data: commentsData, error: commentsError } = await supabase
-                .from("pint_comments" as any)
-                .select(`
-          id,
-          user_id,
-          content,
-          created_at,
-          updated_at,
-          profiles (
-            display_name,
-            avatar_url
-          )
-        `)
-                .eq("pint_slot_id", pintId)
-                .order("created_at", { ascending: true });
-
-            if (commentsError) console.error("Error loading comments:", commentsError);
-            else setComments((commentsData as any) || []);
-
+            const data = await api<{ cheers_count: number; has_cheered: boolean; comments: Comment[] }>(
+                `/slots/${pintId}/interactions`,
+            );
+            setCheersCount(data.cheers_count);
+            setHasCheered(data.has_cheered);
+            setComments(data.comments);
         } catch (error) {
             console.error("Error loading interactions:", error);
         } finally {
@@ -143,37 +108,8 @@ export function PintInteraction({ pintId, currentUser, slotOwnerId, projectId }:
         setCheersCount(previousHasCheered ? previousCount - 1 : previousCount + 1);
 
         try {
-            if (previousHasCheered) {
-                // Remove cheer
-                const { error } = await supabase
-                    .from("pint_cheers" as any)
-                    .delete()
-                    .eq("pint_slot_id", pintId)
-                    .eq("user_id", currentUser.id);
-
-                if (error) throw error;
-            } else {
-                // Add cheer
-                const { error } = await supabase
-                    .from("pint_cheers" as any)
-                    .insert({
-                        pint_slot_id: pintId,
-                        user_id: currentUser.id
-                    });
-
-                if (error) throw error;
-
-                // Create notification if cheering someone else's pint
-                if (slotOwnerId && currentUser.id !== slotOwnerId) {
-                    await supabase.from("notifications" as any).insert({
-                        recipient_id: slotOwnerId,
-                        sender_id: currentUser.id,
-                        type: 'like',
-                        project_id: projectId,
-                        slot_id: pintId,
-                    });
-                }
-            }
+            // 알림 생성은 서버에서 처리한다.
+            await api(`/slots/${pintId}/cheers`, { method: previousHasCheered ? "DELETE" : "POST" });
         } catch (error) {
             console.error("Error toggling cheers:", error);
             // Revert on error
@@ -188,43 +124,14 @@ export function PintInteraction({ pintId, currentUser, slotOwnerId, projectId }:
 
         setSubmittingComment(true);
         try {
-            const { data, error } = await supabase
-                .from("pint_comments" as any)
-                .insert({
-                    pint_slot_id: pintId,
-                    user_id: currentUser.id,
-                    content: newComment.trim()
-                })
-                .select(`
-          id,
-          user_id,
-          content,
-          created_at,
-          updated_at,
-          profiles (
-            display_name,
-            avatar_url
-          )
-        `)
-                .single();
+            const data = await api<Comment>(`/slots/${pintId}/comments`, {
+                method: "POST",
+                body: { content: newComment.trim() },
+            });
 
-            if (error) throw error;
-
-            setComments([...comments, data as any]);
+            setComments([...comments, data]);
             setNewComment("");
             toast.success("Comment added!");
-
-            // Create notification if commenting on someone else's pint
-            if (slotOwnerId && currentUser.id !== slotOwnerId) {
-                await supabase.from("notifications" as any).insert({
-                    recipient_id: slotOwnerId,
-                    sender_id: currentUser.id,
-                    type: 'comment',
-                    project_id: projectId,
-                    slot_id: pintId,
-                    read: false
-                });
-            }
         } catch (error) {
             console.error("Error adding comment:", error);
             toast.error("Failed to add comment");
@@ -247,19 +154,14 @@ export function PintInteraction({ pintId, currentUser, slotOwnerId, projectId }:
         if (!editingCommentId || !editContent.trim()) return;
 
         try {
-            const { error } = await supabase
-                .from("pint_comments" as any)
-                .update({
-                    content: editContent.trim(),
-                    updated_at: new Date().toISOString()
-                })
-                .eq("id", editingCommentId);
-
-            if (error) throw error;
+            const { updated_at } = await api<{ updated_at: string }>(`/comments/${editingCommentId}`, {
+                method: "PATCH",
+                body: { content: editContent.trim() },
+            });
 
             setComments(comments.map(c =>
                 c.id === editingCommentId
-                    ? { ...c, content: editContent.trim(), updated_at: new Date().toISOString() }
+                    ? { ...c, content: editContent.trim(), updated_at }
                     : c
             ));
             setEditingCommentId(null);
@@ -275,12 +177,7 @@ export function PintInteraction({ pintId, currentUser, slotOwnerId, projectId }:
         if (!deleteCommentId) return;
 
         try {
-            const { error } = await supabase
-                .from("pint_comments" as any)
-                .delete()
-                .eq("id", deleteCommentId);
-
-            if (error) throw error;
+            await api(`/comments/${deleteCommentId}`, { method: "DELETE" });
 
             setComments(comments.filter(c => c.id !== deleteCommentId));
             toast.success("Comment deleted!");

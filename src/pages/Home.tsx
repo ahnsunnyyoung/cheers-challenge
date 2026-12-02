@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Beer, Plus, Clock, Users, LogOut } from "lucide-react";
@@ -13,7 +13,7 @@ interface Project {
   name: string;
   created_at: string;
   expires_at: string;
-  participants: { count: number }[];
+  participant_count: number;
 }
 
 export default function Home() {
@@ -41,28 +41,11 @@ export default function Home() {
   const loadProjects = async () => {
     if (!user) return;
 
-    const { data: participantData, error } = await supabase
-      .from("participants")
-      .select(`
-        project_id,
-        projects (
-          id,
-          name,
-          created_at,
-          expires_at,
-          participants (count)
-        )
-      `)
-      .eq("user_id", user.id);
-
-    if (error) {
+    try {
+      setProjects(await api<Project[]>("/me/projects"));
+    } catch (error) {
       toast.error("Failed to load projects");
       console.error(error);
-    } else {
-      const projects = participantData
-        ?.map((p: any) => p.projects)
-        .filter(Boolean) as Project[];
-      setProjects(projects.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()) || []);
     }
     setLoading(false);
   };
@@ -89,7 +72,7 @@ export default function Home() {
             </div>
             <div>
               <h1 className="text-3xl font-bold text-foreground">Cheers12</h1>
-              <p className="text-muted-foreground text-sm">Welcome, {user?.user_metadata?.name}</p>
+              <p className="text-muted-foreground text-sm">Welcome, {user?.display_name}</p>
             </div>
           </div>
           <Button variant="outline" onClick={signOut}>
@@ -145,7 +128,7 @@ export default function Home() {
                     <div className="flex gap-4 text-sm text-muted-foreground">
                       <div className="flex items-center gap-2">
                         <Users className="w-4 h-4" />
-                        {project.participants[0]?.count || 0} participants
+                        {project.participant_count} participants
                       </div>
                       <div className="flex items-center gap-2">
                         <Clock className="w-4 h-4" />

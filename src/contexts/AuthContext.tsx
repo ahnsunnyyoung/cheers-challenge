@@ -1,64 +1,62 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import { User, Session } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { api, ApiError, clearToken, getToken, googleLoginUrl, setToken, type AppUser } from "@/lib/api";
 
 interface AuthContextType {
-  user: User | null;
-  session: Session | null;
+  user: AppUser | null;
   loading: boolean;
   signInWithGoogle: (redirectPath?: string) => Promise<void>;
+  completeSignIn: (token: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-      }
-    );
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
+  const loadUser = useCallback(async () => {
+    if (!getToken()) {
+      setUser(null);
+      return;
+    }
+    try {
+      const { user } = await api<{ user: AppUser }>("/auth/me");
+      setUser(user);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) clearToken();
+      setUser(null);
+    }
   }, []);
 
+  useEffect(() => {
+    loadUser().finally(() => setLoading(false));
+  }, [loadUser]);
+
   const signInWithGoogle = async (redirectPath?: string) => {
-    // Store the redirect path in localStorage so we can use it after OAuth callback
+    // Google 로그인 후 /auth/callback에서 이 경로로 돌아온다.
     if (redirectPath) {
-      localStorage.setItem('auth_redirect', redirectPath);
+      localStorage.setItem("auth_redirect", redirectPath);
     }
-    
-    const redirectUrl = `${window.location.origin}/`;
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: redirectUrl,
-      },
-    });
-    if (error) throw error;
+    window.location.href = googleLoginUrl;
+  };
+
+  const completeSignIn = async (token: string) => {
+    setToken(token);
+    await loadUser();
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    await api("/auth/logout", { method: "POST" }).catch(() => undefined);
+    clearToken();
+    setUser(null);
     navigate("/login");
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, signInWithGoogle, signOut }}>
+    <AuthContext.Provider value={{ user, loading, signInWithGoogle, completeSignIn, signOut }}>
       {children}
     </AuthContext.Provider>
   );

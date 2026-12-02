@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -54,18 +54,12 @@ export default function SlotPage() {
   }, [projectId, slotNumber, user]);
 
   const loadProject = async () => {
-    const { data, error } = await supabase
-      .from("projects")
-      .select("prompts")
-      .eq("id", projectId)
-      .single();
-
-    if (error) {
+    try {
+      const data = await api<{ prompts: string[] }>(`/projects/${projectId}`);
+      setPrompt(data.prompts?.[slotNum - 1] || "Mystery prompt");
+    } catch (error) {
       console.error(error);
       setPrompt("Mystery prompt");
-    } else {
-      const prompts = (data as any).prompts as string[];
-      setPrompt(prompts?.[slotNum - 1] || "Mystery prompt");
     }
   };
 
@@ -88,27 +82,16 @@ export default function SlotPage() {
   }, [location.state]);
 
   const loadSlots = async () => {
-    const { data, error } = await supabase
-      .from("pint_slots")
-      .select(`
-        *,
-        profiles (
-          display_name,
-          avatar_url
-        )
-      `)
-      .eq("project_id", projectId)
-      .eq("slot_number", slotNum);
-
-    if (error) {
-      console.error(error);
-    } else {
-      setSlots(data || []);
-      const mine = data?.find((s: any) => s.user_id === user?.id);
+    try {
+      const data = await api<PintSlot[]>(`/projects/${projectId}/slots?slot_number=${slotNum}`);
+      setSlots(data);
+      const mine = data.find((s) => s.user_id === user?.id);
       setMySlot(mine || null);
       if (mine) {
         setAnswer(mine.answer || "");
       }
+    } catch (error) {
+      console.error(error);
     }
   };
 
@@ -140,64 +123,16 @@ export default function SlotPage() {
     setUploading(true);
 
     try {
-      const fileExt = photo.name.split(".").pop();
-      const fileName = `${user.id}/${projectId}/${slotNum}.${fileExt}`;
+      const { path } = await api<{ path: string }>(`/projects/${projectId}/slots/${slotNum}/photo`, {
+        method: "PUT",
+        body: photo,
+      });
 
-      const { error: uploadError } = await supabase.storage
-        .from("pint-photos")
-        .upload(fileName, photo, { upsert: true });
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from("pint-photos")
-        .getPublicUrl(fileName);
-
-      const { data: slotData, error: slotError } = await supabase
-        .from("pint_slots")
-        .insert({
-          project_id: projectId,
-          user_id: user.id,
-          slot_number: slotNum,
-          photo_url: publicUrl,
-          answer: answer.trim(),
-        })
-        .select()
-        .single();
-
-      if (slotError) throw slotError;
-
-      // Notify all participants about new post
-      const { data: participants } = await supabase
-        .from("participants")
-        .select("user_id")
-        .eq("project_id", projectId);
-
-      if (participants && slotData) {
-        const notifications = participants
-          .filter(p => p.user_id !== user.id)
-          .map(p => ({
-            recipient_id: p.user_id,
-            sender_id: user.id,
-            type: 'new_post',
-            project_id: projectId,
-            slot_id: slotData.id,
-            read: false
-          }));
-
-        if (notifications.length > 0) {
-          await supabase.from("notifications" as any).insert(notifications);
-        }
-      }
-
-      const { error: progressError } = await supabase
-        .from("participants")
-        .update({ progress: slotNum })
-        .eq("project_id", projectId)
-        .eq("user_id", user.id)
-        .lt("progress", slotNum);
-
-      if (progressError) throw progressError;
+      // 진행도 갱신과 다른 참가자 알림은 서버에서 함께 처리한다.
+      await api(`/projects/${projectId}/slots`, {
+        method: "POST",
+        body: { slot_number: slotNum, answer: answer.trim(), path },
+      });
 
       toast.success(`🍺 Pint #${slotNum} completed!`);
       navigate(`/project/${projectId}`, { state: { pintCompleted: true } });

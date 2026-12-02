@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Bell, Heart, MessageCircle, Beer } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +11,8 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDistanceToNow } from "date-fns";
 import { useNavigate } from "react-router-dom";
+
+const NOTIFICATION_POLL_MS = 60_000;
 
 interface Notification {
     id: string;
@@ -56,56 +58,27 @@ export function Notifications() {
 
     const fetchNotifications = async () => {
         try {
-            const { data, error } = await supabase
-                .from("notifications" as any)
-                .select(`
-          *,
-          sender:sender_id(display_name, avatar_url),
-          project:project_id(name),
-          pint_slots:slot_id(slot_number)
-        `)
-                .eq("recipient_id", user?.id)
-                .order("created_at", { ascending: false })
-                .limit(20);
-
-            if (error) throw error;
-
-            const typedData = (data as any[]).map(item => ({
-                ...item,
-                sender: item.sender || { display_name: 'Unknown', avatar_url: null },
-                project: item.project || { name: 'Project' },
-                pint_slots: item.pint_slots || { slot_number: 0 }
-            }));
-
-            setNotifications(typedData);
-            setUnreadCount(typedData.filter((n: Notification) => !n.read).length);
+            const data = await api<Notification[]>("/notifications");
+            setNotifications(data);
+            setUnreadCount(data.filter((n) => !n.read).length);
         } catch (error: any) {
             console.error("Error fetching notifications:", error);
-            // toast.error("Failed to load notifications"); 
         }
     };
 
+    // Cloudflare 무료 플랜에는 실시간 구독이 없어, 화면이 보일 때만 주기적으로 확인한다.
     const subscribeToNotifications = () => {
-        const channel = supabase
-            .channel('notifications-channel')
-            .on(
-                'postgres_changes',
-                {
-                    event: 'INSERT',
-                    schema: 'public',
-                    table: 'notifications',
-                    filter: `recipient_id=eq.${user?.id}`,
-                },
-                (payload) => {
-                    console.log("Notification received:", payload);
-                    // Fetch fresh data to get the relations (sender name, etc.)
-                    fetchNotifications();
-                }
-            )
-            .subscribe();
+        const interval = window.setInterval(() => {
+            if (document.visibilityState === "visible") fetchNotifications();
+        }, NOTIFICATION_POLL_MS);
+        const onVisible = () => {
+            if (document.visibilityState === "visible") fetchNotifications();
+        };
+        document.addEventListener("visibilitychange", onVisible);
 
         return () => {
-            supabase.removeChannel(channel);
+            window.clearInterval(interval);
+            document.removeEventListener("visibilitychange", onVisible);
         };
     };
 
@@ -115,13 +88,7 @@ export function Notifications() {
             setUnreadCount(0);
             setNotifications(prev => prev.map(n => ({ ...n, read: true })));
 
-            const { error } = await supabase
-                .from("notifications" as any)
-                .update({ read: true })
-                .eq("recipient_id", user?.id)
-                .eq("read", false);
-
-            if (error) throw error;
+            await api("/notifications/read", { method: "POST" });
         } catch (error) {
             console.error("Error marking notifications as read:", error);
         }

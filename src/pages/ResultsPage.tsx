@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArrowLeft, Trophy, Beer, Medal, Share2, MessageCircle } from "lucide-react";
@@ -50,94 +50,26 @@ export default function ResultsPage() {
   }, [projectId, user]);
 
   const loadResults = async () => {
-    const { data: projectData, error: projError } = await supabase
-      .from("projects")
-      .select("id, name, prompts")
-      .eq("id", projectId)
-      .single();
+    try {
+      const [projectData, participantData, slotsData] = await Promise.all([
+        api<Project>(`/projects/${projectId}`),
+        api<Participant[]>(`/projects/${projectId}/participants`),
+        api<Array<PintSlot & { cheers_count: number; comments_count: number }>>(`/projects/${projectId}/slots`),
+      ]);
 
-    const { data: participantData, error: pError } = await supabase
-      .from("participants")
-      .select(`
-        user_id,
-        progress,
-        profiles (
-          display_name,
-          avatar_url
-        )
-      `)
-      .eq("project_id", projectId)
-      .order("progress", { ascending: false });
-
-    const { data: slotsData, error: sError } = await supabase
-      .from("pint_slots")
-      .select(`
-        *,
-        profiles (
-          display_name
-        )
-      `)
-      .eq("project_id", projectId)
-      .order("slot_number", { ascending: true });
-
-    if (projError || pError || sError) {
-      toast.error("Failed to load results");
-      console.error(projError || pError || sError);
-    } else {
-      setProject(projectData as unknown as Project);
-      setParticipants(participantData || []);
-
-      // Load cheers and comments counts for all slots
-      if (slotsData && slotsData.length > 0) {
-        const slotIds = slotsData.map(slot => slot.id);
-
-        // Load cheers counts
-        const { data: cheersData } = await supabase
-          .from("pint_cheers" as any)
-          .select("pint_slot_id")
-          .in("pint_slot_id", slotIds);
-
-        // Load comments counts
-        const { data: commentsData } = await supabase
-          .from("pint_comments" as any)
-          .select("pint_slot_id")
-          .in("pint_slot_id", slotIds);
-
-        // Count cheers and comments per slot
-        const cheersCountMap = new Map<string, number>();
-        const commentsCountMap = new Map<string, number>();
-
-        cheersData?.forEach((cheer: any) => {
-          const count = cheersCountMap.get(cheer.pint_slot_id) || 0;
-          cheersCountMap.set(cheer.pint_slot_id, count + 1);
-        });
-
-        commentsData?.forEach((comment: any) => {
-          const count = commentsCountMap.get(comment.pint_slot_id) || 0;
-          commentsCountMap.set(comment.pint_slot_id, count + 1);
-        });
-
-        // Add counts to slots
-        const slotsWithCounts = slotsData.map((slot: any) => ({
+      setProject(projectData);
+      setParticipants(participantData);
+      setAllSlots(
+        slotsData.map((slot) => ({
           ...slot,
-          cheersCount: cheersCountMap.get(slot.id) || 0,
-          commentsCount: commentsCountMap.get(slot.id) || 0,
-        }));
-
-        setAllSlots(slotsWithCounts);
-      } else {
-        setAllSlots([]);
-      }
-
-      // Check if current user is a member by checking participantData
-      if (user && participantData) {
-        const isUserMember = participantData.some(
-          (p: Participant) => p.user_id === user.id
-        );
-        setIsMember(isUserMember);
-      } else {
-        setIsMember(false);
-      }
+          cheersCount: slot.cheers_count,
+          commentsCount: slot.comments_count,
+        })),
+      );
+      setIsMember(!!user && participantData.some((p) => p.user_id === user.id));
+    } catch (error) {
+      toast.error("Failed to load results");
+      console.error(error);
     }
     setLoading(false);
   };

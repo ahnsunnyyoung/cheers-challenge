@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Beer, Users } from "lucide-react";
@@ -21,17 +21,11 @@ export default function InvitePage() {
   const navigate = useNavigate();
 
   const loadProject = async () => {
-    const { data, error } = await supabase
-      .from("projects")
-      .select("*")
-      .eq("id", projectId)
-      .single();
-
-    if (error) {
+    try {
+      setProject(await api<Project>(`/projects/${projectId}`));
+    } catch (error) {
       toast.error("Project not found");
       console.error(error);
-    } else {
-      setProject(data);
     }
   };
 
@@ -40,16 +34,7 @@ export default function InvitePage() {
 
     setJoining(true);
     try {
-      const { error } = await supabase
-        .from("participants")
-        .insert({
-          project_id: projectId,
-          user_id: user.id,
-          progress: 0,
-        });
-
-      if (error) throw error;
-
+      await api(`/projects/${projectId}/join`, { method: "POST" });
       toast.success("Joined challenge!");
       navigate(`/project/${projectId}`);
     } catch (error: any) {
@@ -63,12 +48,8 @@ export default function InvitePage() {
   const checkParticipation = useCallback(async () => {
     if (!user || !projectId) return;
 
-    const { data } = await supabase
-      .from("participants")
-      .select("*")
-      .eq("project_id", projectId)
-      .eq("user_id", user.id)
-      .single();
+    const participants = await api<{ user_id: string }[]>(`/projects/${projectId}/participants`);
+    const data = participants.find((p) => p.user_id === user.id);
 
     if (data) {
       // 이미 참여 중이면 프로젝트로 이동

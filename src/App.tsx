@@ -14,6 +14,7 @@ import ProjectDashboard from "./pages/ProjectDashboard";
 import SlotPage from "./pages/SlotPage";
 import InvitePage from "./pages/InvitePage";
 import ResultsPage from "./pages/ResultsPage";
+import AuthCallback from "./pages/AuthCallback";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -63,6 +64,7 @@ const App = () => (
           <AuthProvider>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/invite/:projectId" element={<InvitePage />} />
               <Route
                 path="/"
